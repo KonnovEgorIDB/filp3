@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Генератор деловых писем</title>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600&family=IBM+Plex+Sans:wght@300;400;500;600&family=IBM+Plex+Mono:wght@400&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --ink:        #1a1a2e;
+      --ink-soft:   #4a4a6a;
+      --ink-ghost:  #9090b0;
+      --paper:      #faf9f7;
+      --cream:      #f0ede6;
+      --accent:     #c0392b;
+      --accent2:    #2c5f8a;
+      --border:     #ddd8ce;
+      --success:    #1e7e45;
+      --error:      #c0392b;
+    }
+
+    html, body { height: 100%; }
+
+    body {
+      font-family: 'IBM Plex Sans', sans-serif;
+      background: var(--cream);
+      color: var(--ink);
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* ── Шапка ── */
+    header {
+      background: var(--ink);
+      color: #fff;
+      padding: 0 32px;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+      z-index: 100;
+    }
+    .logo {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.1rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .logo-dot { width: 7px; height: 7px; background: var(--accent); border-radius: 50%; }
+    .header-right { display: flex; align-items: center; gap: 16px; }
+    .header-hint { font-size: .72rem; color: rgba(255,255,255,.35); font-family: 'IBM Plex Mono', monospace; }
+
+    /* ── Прогресс ── */
+    .progress-bar { height: 3px; background: var(--border); flex-shrink: 0; }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent2), var(--success));
+      transition: width .5s ease;
+      width: 0%;
+    }
+
+    /* ── Основной лэйаут ── */
+    .workspace {
+      display: grid;
+      grid-template-columns: 460px 1fr;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    /* ── Форма ── */
+    .form-panel {
+      background: var(--paper);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .form-scroll {
+      flex: 1;
+      overflow-y: auto;
+      scroll-behavior: smooth;
+    }
+    .form-scroll::-webkit-scrollbar { width: 4px; }
+    .form-scroll::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    /* ── Секции ── */
+    .form-section { border-bottom: 1px solid var(--border); }
+
+    .section-header {
+      padding: 13px 24px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      user-select: none;
+      transition: background .12s;
+    }
+    .section-header:hover { background: var(--cream); }
+
+    .section-icon {
+      width: 30px; height: 30px;
+      border-radius: 7px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 14px;
+      flex-shrink: 0;
+    }
+    .ic-blue   { background: #ddeaf7; }
+    .ic-red    { background: #fde8e8; }
+    .ic-gold   { background: #fdf3dc; }
+    .ic-purple { background: #ece8f7; }
+    .ic-teal   { background: #e0f4f4; }
+    .ic-green  { background: #e2f5ea; }
+
+    .section-meta { flex: 1; min-width: 0; }
+    .section-title { font-size: .85rem; font-weight: 600; }
+    .section-sub   { font-size: .72rem; color: var(--ink-ghost); margin-top: 1px; }
+    .section-arrow { color: var(--ink-ghost); font-size: 11px; transition: transform .22s; }
+    .section-arrow.open { transform: rotate(180deg); }
+
+    .section-body { display: none; padding: 4px 24px 16px; }
+    .section-body.open { display: block; }
+
+    /* ── Поля ── */
+    .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
+    .field:last-child { margin-bottom: 0; }
+
+    .field label {
+      font-size: .7rem;
+      font-weight: 600;
+      color: var(--ink-soft);
+      text-transform: uppercase;
+      letter-spacing: .5px;
+    }
+    .req { color: var(--accent); }
+
+    .field input,
+    .field textarea {
+      border: 1.5px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 11px;
+      font-size: .85rem;
+      font-family: 'IBM Plex Sans', sans-serif;
+      color: var(--ink);
+      background: var(--paper);
+      transition: border-color .18s, box-shadow .18s;
+      resize: vertical;
+    }
+    .field input:focus,
+    .field textarea:focus {
+      outline: none;
+      border-color: var(--accent2);
+      box-shadow: 0 0 0 3px rgba(44,95,138,.09);
+    }
+    .field input.invalid,
+    .field textarea.invalid {
+      border-color: var(--error) !important;
+      box-shadow: 0 0 0 3px rgba(192,57,43,.09) !important;
+      animation: shake .32s ease;
+    }
+    .field textarea { min-height: 80px; }
+
+    .field-error {
+      font-size: .72rem;
+      color: var(--error);
+      display: none;
+    }
+    .field-error.show { display: block; }
+
+    @keyframes shake {
+      0%,100% { transform: translateX(0); }
+      25%      { transform: translateX(-5px); }
+      75%      { transform: translateX(5px); }
+    }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+
+    /* ── Приложения ── */
+    #appendices-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px; }
+    .app-item {
+      border: 1.5px solid var(--border);
+      border-radius: 7px;
+      overflow: hidden;
+    }
+    .app-item-header {
+      padding: 8px 12px;
+      background: var(--cream);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+    }
+    .app-item-label { font-size: .72rem; font-weight: 700; color: var(--accent2); text-transform: uppercase; letter-spacing: .4px; }
+    .app-item-body { padding: 12px; }
+    .btn-remove {
+      border: none; background: none;
+      color: var(--ink-ghost);
+      cursor: pointer; font-size: 14px;
+      padding: 2px 5px; border-radius: 4px;
+      transition: color .12s, background .12s;
+    }
+    .btn-remove:hover { color: var(--error); background: #fde8e8; }
+
+    /* ── Нижняя панель ── */
+    .form-footer {
+      padding: 14px 24px;
+      background: var(--paper);
+      border-top: 1px solid var(--border);
+      display: flex;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .btn {
+      border: none; border-radius: 6px;
+      padding: 10px 18px;
+      font-size: .85rem; font-weight: 600;
+      cursor: pointer;
+      font-family: 'IBM Plex Sans', sans-serif;
+      display: inline-flex; align-items: center; gap: 7px;
+      transition: all .15s;
+    }
+    .btn:active { transform: translateY(1px); }
+
+    .btn-primary {
+      background: var(--ink); color: #fff;
+      flex: 1; justify-content: center;
+    }
+    .btn-primary:hover { background: #2c2c4c; }
+    .btn-primary:disabled { background: #999; cursor: not-allowed; transform: none; }
+
+    .btn-ghost {
+      background: transparent;
+      color: var(--ink-soft);
+      border: 1.5px solid var(--border);
+    }
+    .btn-ghost:hover { background: var(--cream); }
+
+    .btn-add {
+      background: transparent;
+      color: var(--accent2);
+      border: 1.5px dashed #9ac0e0;
+      width: 100%;
+      justify-content: center;
+    }
+    .btn-add:hover { background: #ddeaf7; }
+
+    .spinner {
+      width: 15px; height: 15px;
+      border: 2px solid rgba(255,255,255,.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin .6s linear infinite;
+      display: none;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Предпросмотр ── */
+    .preview-panel {
+      background: #d8d4cc;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .preview-toolbar {
+      background: #e8e4dc;
+      border-bottom: 1px solid #c8c4bc;
+      padding: 8px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+    .preview-toolbar-left { display: flex; align-items: center; gap: 10px; }
+    .preview-label {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: .68rem;
+      color: #666;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+    }
+    .preview-status {
+      font-size: .72rem;
+      color: #888;
+      font-family: 'IBM Plex Mono', monospace;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .status-dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: #aaa;
+      transition: background .3s;
+    }
+    .status-dot.loading { background: #f0a500; animation: pulse .8s infinite; }
+    .status-dot.ready   { background: var(--success); }
+    .status-dot.error   { background: var(--error); }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+    /* iframe предпросмотра */
+    #preview-iframe {
+      flex: 1;
+      width: 100%;
+      border: none;
+      background: #d8d4cc;
+    }
+
+    /* Заглушка когда нет предпросмотра */
+    .preview-placeholder {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      color: #888;
+    }
+    .preview-placeholder .ph-icon { font-size: 48px; opacity: .4; }
+    .preview-placeholder p { font-size: .85rem; text-align: center; line-height: 1.6; }
+
+    /* ── Тосты ── */
+    #toasts {
+      position: fixed;
+      bottom: 20px; right: 20px;
+      z-index: 9999;
+      display: flex; flex-direction: column; gap: 7px;
+    }
+    .toast {
+      padding: 12px 16px;
+      border-radius: 7px;
+      font-size: .82rem; font-weight: 500;
+      min-width: 240px;
+      display: flex; align-items: center; gap: 8px;
+      box-shadow: 0 4px 20px rgba(0,0,0,.18);
+      animation: toastIn .25s ease;
+    }
+    .toast.ok  { background: var(--ink); color: #fff; }
+    .toast.err { background: var(--error); color: #fff; }
+    @keyframes toastIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+
+    @media (max-width: 860px) {
+      .workspace { grid-template-columns: 1fr; }
+      .preview-panel { display: none; }
+      body { overflow: auto; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-dot"></div>
+    Генератор деловых писем
+  </div>
+  <div class="header-right">
+    <div class="header-hint">python-docx · Flask · LibreOffice PDF</div>
+  </div>
+</header>
+
+<div class="progress-bar">
+  <div class="progress-fill" id="progress"></div>
+</div>
+
+<div class="workspace">
+
+  <!-- ══ ФОРМА ══ -->
+  <div class="form-panel">
+    <div class="form-scroll">
+      <form id="letter-form" novalidate>
+
+        <!-- 1. Отправитель -->
+        <div class="form-section">
+          <div class="section-header" onclick="toggleSection(this)">
+            <div class="section-icon ic-blue">🏢</div>
+            <div class="section-meta">
+              <div class="section-title">Отправитель</div>
+              <div class="section-sub">Реквизиты вашей организации</div>
+            </div>
+            <span class="section-arrow open">▾</span>
+          </div>
+          <div class="section-body open">
+            <div class="field">
+              <label>Аббревиатура / логотип</label>
+              <input name="sender_short" placeholder="INB" oninput="schedulePreview()">
+            </div>
+            <div class="field">
+              <label>Полное название <span class="req">*</span></label>
+              <input name="sender_org" data-required placeholder="Акционерный коммерческий банк" oninput="schedulePreview()">
+              <span class="field-error">⚠ Обязательное поле</span>
+            </div>
+            <div class="field">
+              <label>Краткое название</label>
+              <input name="sender_name" placeholder='"ИНЕКСБАНК"' oninput="schedulePreview()">
+            </div>
+            <div class="field">
+              <label>Адрес</label>
+              <input name="sender_address" placeholder="ул. Лубянка, 10, стр. 2" oninput="schedulePreview()">
+            </div>
+            <div class="field">
+              <label>Город</label>
+              <input name="sender_city" placeholder="Москва, Россия, 120440" oninput="schedulePreview()">
+            </div>
+            <div class="grid-2">
+              <div class="field">
+                <label>Телефон</label>
+                <input name="sender_phone" placeholder="(095) 228 09 78" oninput="schedulePreview()">
+              </div>
+              <div class="field">
+                <label>Факс</label>
+                <input name="sender_fax" placeholder="228 09 79" oninput="schedulePreview()">
+              </div>
+            </div>
+            <div class="field">
+              <label>E-mail</label>
+              <input name="sender_email" type="email" placeholder="ineks@msk.ru" oninput="schedulePreview()">
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. Адресат -->
+        <div class="form-section">
+          <div class="section-header" onclick="toggleSection(this)">
+            <div class="section-icon ic-red">👤</div>
+            <div class="section-meta">
+              <div class="section-title">Адресат</div>
+              <div class="section-sub">Кому направляется письмо</div>
+            </div>
+            <span class="section-arrow open">▾</span>
+          </div>
+          <div class="section-body open">
+            <div class="field">
+              <label>Должность <span class="req">*</span></label>
+              <input name="recipient_post" data-required placeholder="Генеральному директору" oninput="schedulePreview()">
+              <span class="field-error">⚠ Обязательное поле</span>
+            </div>
+            <div class="field">
+              <label>Организация <span class="req">*</span></label>
+              <input name="recipient_org" data-required placeholder='ООО "Художественная школа имени Репина"' oninput="schedulePreview()">
+              <span class="field-error">⚠ Обязательное поле</span>
+            </div>
+            <div class="grid-2">
+              <div class="field">
+                <label>ФИО (дат. падеж) <span class="req">*</span></label>
+                <input name="recipient_name" data-required placeholder="И.К. Стрешневу" oninput="schedulePreview()">
+                <span class="field-error">⚠ Обязательное поле</span>
+              </div>
+              <div class="field">
+                <label>Факс адресата</label>
+                <input name="recipient_fax" placeholder="238 15 29" oninput="schedulePreview()">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Реквизиты письма -->
+        <div class="form-section">
+          <div class="section-header" onclick="toggleSection(this)">
+            <div class="section-icon ic-gold">📋</div>
+            <div class="section-meta">
+              <div class="section-title">Реквизиты письма</div>
+              <div class="section-sub">Дата, номер, ссылка на входящий</div>
+            </div>
+            <span class="section-arrow open">▾</span>
+          </div>
+          <div class="section-body open">
+            <div class="grid-2">
+              <div class="field">
+                <label>Дата</label>
+                <input name="date" id="date-field" oninput="schedulePreview()">
+              </div>
+              <div class="field">
+                <label>Исходящий №</label>
+                <input name="doc_number" placeholder="1 - 5/29" oninput="schedulePreview()">
+              </div>
+              <div class="field">
+                <label>На № (входящий)</label>
+                <input name="reply_to_number" placeholder="__________" oninput="schedulePreview()">
+              </div>
+              <div class="field">
+                <label>Дата входящего</label>
+                <input name="reply_to_date" placeholder="_________" oninput="schedulePreview()">
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. Содержание -->
+        <div class="form-section">
+          <div class="section-header" onclick="toggleSection(this)">
+            <div class="section-icon ic-purple">✉️</div>
+            <div class="section-meta">
+              <div class="section-title">Содержание письма</div>
+              <div class="section-sub">Тема, приветствие, основной текст</div>
+            </div>
+            <span class="section-arrow open">▾</span>
+          </div>
+          <div class="section-body open">
+            <div class="field">
+              <label>Тема / заголовок <span class="req">*</span></label>
+              <input name="letter_subject" data-required placeholder="О погашении задолженности" oninput="schedulePreview()">
+              <span class="field-error">⚠ Тема письма обязательна</span>
+            </div>
+            <div class="field">
+              <label>Приветствие</label>
+              <input name="greeting" placeholder="Автозаполняется по ФИО адресата" oninput="schedulePreview()">
+            </div>
+            <div class="field">
+              <label>Текст письма <span class="req">*</span></label>
+              <textarea name="letter_body" data-required rows="7"
+                placeholder="Основной текст письма..." oninput="schedulePreview()"></textarea>
+              <span class="field-error">⚠ Текст письма обязателен</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 5. Приложения -->
+        <div class="form-section">
+          <div class="section-header" onclick="toggleSection(this)">
+            <div class="section-icon ic-teal">📎</div>
+            <div class="section-meta">
+              <div class="section-title">Приложения</div>
+              <div class="section-sub" id="app-count-hint">Нет приложений</div>
+            </div>
+            <span class="section-arrow">▾</span>
+          </div>
+          <div class="section-body">
+            <div id="appendices-list"></div>
+            <button type="button" class="btn btn-add" onclick="addAppendix()">
+              ＋ Добавить приложение
+            </button>
+          </div>
+        </div>
+
+        <!-- 6. Подпись -->
+        <div class="form-section">
+          <div class="section-header" onclick="toggleSection(this)">
+            <div class="section-icon ic-green">✍️</div>
+            <div class="section-meta">
+              <div class="section-title">Подпись</div>
+              <div class="section-sub">Должность и ФИО подписанта</div>
+            </div>
+            <span class="section-arrow open">▾</span>
+          </div>
+          <div class="section-body open">
+            <div class="grid-2">
+              <div class="field">
+                <label>Должность <span class="req">*</span></label>
+                <input name="signer_post" data-required placeholder="Конкурсный управляющий" oninput="schedulePreview()">
+                <span class="field-error">⚠ Обязательное поле</span>
+              </div>
+              <div class="field">
+                <label>ФИО <span class="req">*</span></label>
+                <input name="signer_name" data-required placeholder="А.В.Ростовцев" oninput="schedulePreview()">
+                <span class="field-error">⚠ Обязательное поле</span>
+              </div>
+              <div class="field">
+                <label>Контактное лицо</label>
+                <input name="contact_name" placeholder="Сокурова Нина Георгиевна" oninput="schedulePreview()">
+              </div>
+              <div class="field">
+                <label>Телефон исполнителя</label>
+                <input name="contact_phone" placeholder="228 09 81" oninput="schedulePreview()">
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </form>
+    </div><!-- /form-scroll -->
+
+    <div class="form-footer">
+      <button type="button" class="btn btn-ghost" onclick="resetForm()">↺ Сбросить</button>
+      <button type="button" class="btn btn-primary" id="submit-btn" onclick="submitForm()">
+        <span id="btn-icon">⬇</span>
+        <span id="btn-text">Скачать DOCX</span>
+        <div class="spinner" id="spinner"></div>
+      </button>
+    </div>
+  </div><!-- /form-panel -->
+
+  <!-- ══ ПРЕДПРОСМОТР PDF ══ -->
+  <div class="preview-panel">
+    <div class="preview-toolbar">
+      <div class="preview-toolbar-left">
+        <div class="preview-label">Предпросмотр PDF</div>
+        <div class="preview-status">
+          <div class="status-dot" id="status-dot"></div>
+          <span id="status-text">Ожидание данных…</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Заглушка до первого предпросмотра -->
+    <div class="preview-placeholder" id="preview-placeholder">
+      <div class="ph-icon">📄</div>
+      <p>Начните заполнять форму<br>предпросмотр обновится автоматически</p>
+    </div>
+
+    <!-- iframe для PDF -->
+    <iframe id="preview-iframe" style="display:none" title="Предпросмотр письма"></iframe>
+  </div>
+
+</div><!-- /workspace -->
+
+<div id="toasts"></div>
+
+<script>
+  // ── Утилиты ──────────────────────────────────────────
+  function $(s) { return document.querySelector(s); }
+  function $$(s) { return [...document.querySelectorAll(s)]; }
+
+  function showToast(msg, type='ok') {
+    const c = $('#toasts');
+    const t = document.createElement('div');
+    t.className = `toast ${type}`;
+    t.textContent = (type === 'ok' ? '✓  ' : '✕  ') + msg;
+    c.appendChild(t);
+    setTimeout(() => t.remove(), 5000);
+  }
+
+  function setStatus(state, text) {
+    const dot  = $('#status-dot');
+    const span = $('#status-text');
+    dot.className  = 'status-dot ' + state;
+    span.textContent = text;
+  }
+
+  // ── Дата по умолчанию ─────────────────────────────
+  const _today = new Date();
+  const _dd = String(_today.getDate()).padStart(2,'0');
+  const _mm = String(_today.getMonth()+1).padStart(2,'0');
+  $('#date-field').value = `${_dd}.${_mm}.${_today.getFullYear()}`;
+
+  // ── Аккордеон ────────────────────────────────────
+  function toggleSection(header) {
+    const body  = header.nextElementSibling;
+    const arrow = header.querySelector('.section-arrow');
+    const open  = body.classList.toggle('open');
+    arrow.classList.toggle('open', open);
+  }
+
+  // ── Прогресс ─────────────────────────────────────
+  function updateProgress() {
+    const req    = $$('[data-required]');
+    const filled = req.filter(el => el.value.trim()).length;
+    const pct    = req.length ? Math.round(filled / req.length * 100) : 0;
+    $('#progress').style.width = pct + '%';
+  }
+
+  // ── Приложения ────────────────────────────────────
+  let appCount = 0;
+
+  function addAppendix() {
+    appCount++;
+    const idx  = appCount;
+    const list = $('#appendices-list');
+    const div  = document.createElement('div');
+    div.className = 'app-item';
+    div.id = `app-${idx}`;
+    div.innerHTML = `
+      <div class="app-item-header">
+        <span class="app-item-label">Приложение ${idx}</span>
+        <button type="button" class="btn-remove" onclick="removeApp(${idx})">✕</button>
+      </div>
+      <div class="app-item-body">
+        <div class="field" style="margin-bottom:10px">
+          <label>Заголовок</label>
+          <input type="text" class="app-title" placeholder="Название приложения" oninput="schedulePreview()">
+        </div>
+        <div class="field">
+          <label>Текст приложения</label>
+          <textarea class="app-body" rows="3" placeholder="Содержимое…" oninput="schedulePreview()"></textarea>
+        </div>
+      </div>`;
+    list.appendChild(div);
+    renumberApps();
+    schedulePreview();
+  }
+
+  function removeApp(idx) {
+    const el = $(`#app-${idx}`);
+    if (el) el.remove();
+    renumberApps();
+    schedulePreview();
+  }
+
+  function renumberApps() {
+    $$('.app-item').forEach((item, i) => {
+      item.querySelector('.app-item-label').textContent = `Приложение ${i+1}`;
+    });
+    const n = $$('.app-item').length;
+    $('#app-count-hint').textContent = n === 0 ? 'Нет приложений' : `${n} прил.`;
+  }
+
+  function getAppendices() {
+    return $$('.app-item').map(item => ({
+      title: item.querySelector('.app-title').value.trim(),
+      body:  item.querySelector('.app-body').value.trim(),
+    })).filter(a => a.title || a.body);
+  }
+
+  // ── Сбор данных формы ─────────────────────────────
+  function collectForm() {
+    const data = {};
+    $$('input[name], textarea[name]').forEach(el => {
+      data[el.name] = el.value.trim();
+    });
+    data.appendices = getAppendices();
+    return data;
+  }
+
+  // ── Предпросмотр PDF ──────────────────────────────
+  let previewTimer = null;
+  let previewInFlight = false;
+  let pendingPreview  = false;
+
+  // Откладываем запрос на 900мс после последнего ввода
+  function schedulePreview() {
+    updateProgress();
+    clearTimeout(previewTimer);
+    previewTimer = setTimeout(requestPreview, 900);
+    setStatus('loading', 'Подготовка…');
+  }
+
+  async function requestPreview() {
+    if (previewInFlight) {
+      pendingPreview = true;
+      return;
+    }
+    previewInFlight = true;
+    pendingPreview  = false;
+    setStatus('loading', 'Генерация PDF…');
+
+    try {
+      const res  = await fetch('/preview', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(collectForm()),
+      });
+      const json = await res.json();
+
+      if (!res.ok || !json.success) {
+        setStatus('error', 'Ошибка предпросмотра');
+        return;
+      }
+
+      // Показываем PDF в iframe (добавляем timestamp чтобы браузер не кэшировал)
+      const iframe = $('#preview-iframe');
+      const ph     = $('#preview-placeholder');
+      iframe.src = json.pdf + '?t=' + Date.now();
+      iframe.style.display = 'block';
+      ph.style.display     = 'none';
+      setStatus('ready', 'Актуально');
+
+    } catch(e) {
+      setStatus('error', 'Нет связи');
+    } finally {
+      previewInFlight = false;
+      if (pendingPreview) requestPreview();
+    }
+  }
+
+  // ── Валидация ─────────────────────────────────────
+  function validate() {
+    let ok = true;
+    $$('[data-required]').forEach(el => {
+      const empty = !el.value.trim();
+      el.classList.toggle('invalid', empty);
+      const err = el.nextElementSibling;
+      if (err?.classList.contains('field-error')) err.classList.toggle('show', empty);
+      if (empty) {
+        ok = false;
+        // Раскрыть секцию
+        const body = el.closest('.section-body');
+        if (body && !body.classList.contains('open')) {
+          body.classList.add('open');
+          body.previousElementSibling.querySelector('.section-arrow').classList.add('open');
+        }
+      }
+    });
+    // Снимать ошибку при вводе
+    $$('[data-required]').forEach(el => {
+      el.addEventListener('input', () => {
+        if (el.value.trim()) {
+          el.classList.remove('invalid');
+          const err = el.nextElementSibling;
+          if (err?.classList.contains('field-error')) err.classList.remove('show');
+        }
+      });
+    });
+    return ok;
+  }
+
+  // ── Скачивание DOCX ───────────────────────────────
+  async function submitForm() {
+    if (!validate()) {
+      showToast('Заполните все обязательные поля', 'err');
+      return;
+    }
+    const btn = $('#submit-btn');
+    btn.disabled = true;
+    $('#btn-icon').style.display  = 'none';
+    $('#btn-text').textContent    = 'Генерация…';
+    $('#spinner').style.display   = 'block';
+
+    try {
+      const res  = await fetch('/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(collectForm()),
+      });
+      const json = await res.json();
+
+      if (!res.ok || !json.success) {
+        showToast(json.error || 'Ошибка сервера', 'err');
+      } else {
+        showToast('Документ готов, скачивание начато');
+        const a = document.createElement('a');
+        a.href = `/download/${json.filename}`;
+        a.download = 'Письмо.docx';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      }
+    } catch(e) {
+      showToast('Нет связи с сервером', 'err');
+    } finally {
+      btn.disabled = false;
+      $('#btn-icon').style.display = '';
+      $('#btn-text').textContent   = 'Скачать DOCX';
+      $('#spinner').style.display  = 'none';
+    }
+  }
+
+  // ── Сброс ─────────────────────────────────────────
+  function resetForm() {
+    if (!confirm('Сбросить все данные?')) return;
+    $('#letter-form').reset();
+    $('#appendices-list').innerHTML = '';
+    appCount = 0;
+    renumberApps();
+    $('#date-field').value = `${_dd}.${_mm}.${_today.getFullYear()}`;
+    $$('.invalid').forEach(el => el.classList.remove('invalid'));
+    $$('.field-error.show').forEach(el => el.classList.remove('show'));
+    $('#preview-iframe').style.display   = 'none';
+    $('#preview-placeholder').style.display = 'flex';
+    setStatus('', 'Ожидание данных…');
+  }
+</script>
+</body>
+</html>
